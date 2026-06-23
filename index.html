@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>두근두근 학급 룰렛 🎯</title>
+    <style>
+        :root {
+            --primary: #4e73df;
+            --success: #1cc88a;
+            --danger: #e74a3b;
+            --dark: #5a5c69;
+            --light: #f8f9fc;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+            max-width: 1200px;
+            height: calc(100% - 60px);
+            gap: 20px;
+        }
+
+        /* 왼쪽: 설정 및 명단 관리 */
+        .sidebar {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* 중앙: 룰렛 화면 */
+        .main-panel {
+            flex: 2;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* 오른쪽: 당첨자 기록 */
+        .history-panel {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            resize: none;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: scale(0.98);
+        }
+
+        .toggle-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--light);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        /* 룰렛 스타일 */
+        .canvas-container {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        canvas {
+            border: 5px solid #333;
+            border-radius: 50%;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 30px solid var(--danger);
+            z-index: 10;
+        }
+
+        #spin-btn {
+            background-color: var(--danger);
+            font-size: 24px;
+            padding: 15px 40px;
+            border-radius: 50px;
+            box-shadow: 0 4px 10px rgba(231, 74, 59, 0.4);
+        }
+
+        .history-list {
+            list-style: none;
+            padding: 0;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+
+        .history-list li {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* 결과 팝업 */
+        .modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px 50px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            text-align: center;
+            z-index: 100;
+            animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes pop {
+            0% { transform: translate(-50%, -50%) scale(0.5); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .modal h2 {
+            font-size: 40px;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎯 두근두근 학급 룰렛</h1>
+
+    <div class="container">
+        <div class="sidebar">
+            <h3>👥 학생 명단 입력</h3>
+            <p style="font-size:12px; color:gray; margin:0;">이름을 줄바꿈(엔터)으로 구분해 주세요.</p>
+            <textarea id="names-input" placeholder="이름을 입력하세요...">김철수&#10;이영희&#10;박민수&#10;최하나&#10;정윤호&#10;조은지</textarea>
+            <button onclick="updateRoulette()">명단 반영하기</button>
+            
+            <div class="toggle-container">
+                <label for="remove-toggle"><b>비복원 추출 (당첨자 제외)</b></label>
+                <input type="checkbox" id="remove-toggle" id="mode-checkbox" style="width:20px; height:20px;">
+            </div>
+            <button onclick="saveToStorage()" style="background-color: var(--dark);">💾 현재 명단 브라우저에 저장</button>
+        </div>
+
+        <div class="main-panel">
+            <div class="canvas-container">
+                <div class="pointer"></div>
+                <canvas id="roulette-canvas" width="450" height="450"></canvas>
+            </div>
+            <button id="spin-btn" onclick="spin()">START!</button>
+
+            <div id="result-modal" class="modal">
+                <p style="font-size: 18px; margin: 0; color: #666;">🎉 당첨자 🎉</p>
+                <h2 id="modal-target">이름</h2>
+                <button onclick="closeModal()" style="margin-top:15px; padding: 8px 20px;">확인</button>
+            </div>
+        </div>
+
+        <div class="history-panel">
+            <h3>📜 당첨 기록</h3>
+            <button onclick="clearHistory()" style="background-color: var(--dark); padding: 5px; font-size:12px; margin-bottom:10px;">기록 초기화</button>
+            <ul id="history-list" class="history-list"></ul>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('roulette-canvas');
+        const ctx = canvas.getContext('2d');
+        const namesInput = document.getElementById('names-input');
+        const removeToggle = document.getElementById('remove-toggle');
+        const historyList = document.getElementById('history-list');
+        const resultModal = document.getElementById('result-modal');
+        const modalTarget = document.getElementById('modal-target');
+
+        let names = [];
+        let colors = [];
+        let startAngle = 0;
+        let isSpinning = false;
+
+        // 웹 오디오 API를 이용한 효과음 생성기 (별도 파일 다운로드 필요 없음!)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTickSound() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function playFanfareSound() {
+            const notes = [261.63, 329.63, 392.00, 523.25]; // 도 미 솔 도
+            notes.forEach((freq, index) => {
+                setTimeout(() => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                }, index * 150);
+            });
+        }
+
+        // 파스텔톤 색상 무작위 생성
+        function generateColors(num) {
+            colors = [];
+            for (let i = 0; i < num; i++) {
+                colors.push(`hsl(${(i * (360 / num)) % 360}, 75%, 65%)`);
+            }
+        }
+
+        // 룰렛 그리기
+        function drawRoulette() {
+            const numSegments = names.length;
+            const arcSize = (2 * Math.PI) / numSegments;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (numSegments === 0) {
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('명단을 입력해 주세요', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+
+            for (let i = 0; i < numSegments; i++) {
+                const angle = startAngle + i * arcSize;
+                ctx.fillStyle = colors[i];
+                
+                ctx.beginPath();
+                ctx.moveTo(canvas.width / 2, canvas.height / 2);
+                ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2 - 10, angle, angle + arcSize);
+                ctx.lineTo(canvas.width / 2, canvas.height / 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 텍스트 그리기
+                ctx.save();
+                ctx.fillStyle = '#333';
+                ctx.font = 'bold 18px Malgun Gothic';
+                ctx.textAlign = 'right';
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.fillText(names[i], canvas.width / 2 - 30, 10);
+                ctx.restore();
+            }
+        }
+
+        function updateRoulette() {
+            names = namesInput.value.split('\n').map(n => n.trim()).filter(n => n !== '');
+            generateColors(names.length);
+            drawRoulette();
+        }
+
+        // 브라우저 저장 기능 (LocalStorage)
+        function saveToStorage() {
+            localStorage.setItem('rouletteNames', namesInput.value);
+            alert('명단이 브라우저에 저장되었습니다! 다음 접속 시 자동으로 불러옵니다.');
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem('rouletteNames');
+            if (saved) {
+                namesInput.value = saved;
+            }
+            updateRoulette();
+        }
+
+        // 돌리기 애니메이션
+        function spin() {
+            if (isSpinning || names.length === 0) return;
+            isSpinning = true;
+            resultModal.style.display = 'none';
+
+            const spinAngleStart = Math.random() * 10 + 10;
+            let spinTime = 0;
+            const spinTimeTotal = Math.random() * 3000 + 4000; // 4~7초 사이 회전
+
+            let lastSegmentIndex = -1;
+
+            function rotateWheel() {
+                spinTime += 30;
+                if (spinTime >= spinTimeTotal) {
+                    stopRotateWheel();
+                    return;
+                }
+
+                // 회전 감속 공식
+                const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+                startAngle += (spinAngle * Math.PI) / 180;
+                drawRoulette();
+
+                // 현재 바늘이 가리키는 인덱스 계산 (소리용)
+                const numSegments = names.length;
+                const arcSize = (2 * Math.PI) / numSegments;
+                const degrees = (startAngle * 180) / Math.PI + 90; // 12시 방향 기준 조정
+                const arcd = (arcSize * 180) / Math.PI;
+                const index = Math.floor((360 - (degrees % 360)) / arcd) % numSegments;
+                
+                if(index !== lastSegmentIndex && index >= 0) {
+                    playTickSound();
+                    lastSegmentIndex = index;
+                }
+
+                requestAnimationFrame(rotateWheel);
+            }
+
+            rotateWheel();
+        }
+
+        function easeOut(t, b, c, d) {
+            const ts = (t /= d) * t;
+            const tc = ts * t;
+            return b + c * (tc + -3 * ts + 3 * t);
+        }
+
+        function stopRotateWheel() {
+            isSpinning = false;
+            const numSegments = names.length;
+            const arcSize = (2 * Math.PI) / numSegments;
+            
+            // 12시 방향 화살표 기준 당첨자 계산
+            const degrees = (startAngle * 180) / Math.PI + 90; 
+            const arcd = (arcSize * 180) / Math.PI;
+            const index = Math.floor((360 - (degrees % 360)) / arcd) % numSegments;
+            
+            const winner = names[index];
+            
+            // 결과 창 띄우기 및 효과음
+            modalTarget.innerText = winner;
+            resultModal.style.display = 'block';
+            playFanfareSound();
+
+            // 기록 추가
+            const li = document.createElement('li');
+            const now = new Date();
+            li.innerHTML = `<span><b>${winner}</b></span> <span style="font-size:12px; color:gray;">${now.toLocaleTimeString()}</span>`;
+            historyList.prepend(li);
+
+            // 비복원 추출 체크 시 명단에서 제외
+            if (removeToggle.checked) {
+                setTimeout(() => {
+                    names.splice(index, 1);
+                    namesInput.value = names.join('\n');
+                    updateRoulette();
+                }, 1500); // 학생들이 확인한 후 1.5초 뒤에 리스트에서 제외
+            }
+        }
+
+        function closeModal() {
+            resultModal.style.display = 'none';
+        }
+
+        function clearHistory() {
+            historyList.innerHTML = '';
+        }
+
+        // 초기 로드
+        loadFromStorage();
+    </script>
+</body>
+</html>
